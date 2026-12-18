@@ -1,0 +1,26 @@
+model_id: Qwen/Qwen2.5-Omni-3B
+dtype: float16            # RTX 2080 Ti (Turing) has no native bfloat16; use float32 only on larger GPUs
+device: cuda
+data_root: data/AudioMarathon   # local copy of huggingface.co/datasets/Hezep/AudioMarathon
+bench_root: data/audio_benchmarks  # the other datasets are streamed from the Hugging Face Hub and cached here
+out_dir: results/qwen25omni3b   # results go to out_dir/<task type>/<audio type>/<dataset>/ (see src/alm_attn/groups.py)
+tasks: [
+  # speech: transcription | multiple choice | classification | instruction following
+  librispeech, yodas_en,
+  race, yodas_mcq, slue, mmau_speech, mmau_voxceleb, mmau_pro_speech, mmau_pro_voice_chat,
+  vesus, mmau_meld, vox_gender, vox_age, had,
+  mmau_pro_if_speech,
+  # music: multiple choice | classification | instruction following
+  mmau_music, mmau_pro_music, gtzan, mmau_pro_if_music,
+  # sound: multiple choice | captioning | classification | instruction following
+  mmau_sound, mmau_pro_sound, audiocaps, clotho, tau, desed, mmau_pro_if_sound,
+  # mixed, spatial, multi-clip audio (multiple choice) and open-ended questions (MMAU-Pro)
+  mmau_pro_mixed, mmau_pro_spatial, mmau_pro_multi, mmau_pro_open,
+]
+n_per_task: all           # samples per task: "all" = every sample the dataset offers, or a number
+n_per_benchmark: all      # same for the streamed datasets (the smaller of the two numbers is used)
+seed: 42
+probe:
+  prefill_blocks: true    # type x type attention of all prompt queries (needed for "audio -> text" flow analysis)
+  query_chunk: 256        # prompt query rows processed at once by the probe (lower it if you run out of memory)
+  n_bins: 20              # the audio tokens are split into 20 equal time bins for the "where in the clip" plots

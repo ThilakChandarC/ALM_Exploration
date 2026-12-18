@@ -1,0 +1,17 @@
+# Install PyTorch with CUDA first (https://pytorch.org/get-started/locally/), e.g. for an RTX 2080 Ti:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+torch>=2.4
+torchvision
+transformers>=4.56
+accelerate
+datasets
+pillow
+packaging
+numpy
+pyyaml
+librosa
+soundfile
+jiwer
+matplotlib
+tqdm
+pytest
