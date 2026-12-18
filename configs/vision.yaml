@@ -4,10 +4,10 @@ device: cuda
 data_root: data/vision_hf_cache  # Hugging Face datasets cache; the FastV datasets are downloaded here on first use
 out_dir: results/qwen25omni3b_vision
 tasks: [flickr30k, aokvqa, mmmu, pcabench]
-n_per_task: 250           # FastV sampled N = 1000 image-text pairs from these four datasets; "all" = every sample
+n_per_task: all           # every sample in each configured evaluation split
 seed: 42
 image_tokens: 576         # each image is resized to ~576 LLM tokens (672x672 px), the count LLaVA-1.5 had in FastV
-flickr30k_shards: 1       # Flickr30K test = 9 parquet shards (~470 MB, ~3.5k images each); "all" downloads 4.2 GB
+flickr30k_shards: all     # all 9 test shards (about 4.2 GB)
 probe:
   prefill_blocks: true    # type x type attention of all prompt queries (instruction -> image flow)
   query_chunk: 256        # prompt query rows processed at once by the probe (lower it if you run out of memory)

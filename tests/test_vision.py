@@ -5,7 +5,7 @@ import sys
 import numpy as np
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from alm_attn import INSTR, MEDIA, MEDIA_SPECIAL, SYS  # noqa: E402
 from alm_attn.data import Sample  # noqa: E402
@@ -109,3 +109,66 @@ def test_resize_to_576_tokens():
         w, h = resize_to_tokens(Image.fromarray(np.zeros(size[::-1] + (3,), dtype=np.uint8)), 576).size
         assert w % 28 == 0 and h % 28 == 0
         assert abs((w // 28) * (h // 28) - 576) <= 0.1 * 576
+
+
+def test_vision_config_uses_all_samples_and_entry_point_default(monkeypatch):
+    from alm_attn.runner import parse_args
+    from alm_attn.vision_data import VISION_TASKS
+
+    config = os.path.join(os.path.dirname(__file__), "..", "configs", "vision.yaml")
+    monkeypatch.setattr(sys, "argv", ["run_vision_attention.py"])
+    cfg = parse_args(VISION_TASKS, config)
+    assert set(cfg["tasks"]) == {"flickr30k", "aokvqa", "mmmu", "pcabench"}
+    assert cfg["n_per_task"] == 0
+    assert cfg["flickr30k_shards"] == "all"
+
+
+def test_mmmu_loads_all_rows_and_interleaves_referenced_images(monkeypatch):
+    from alm_attn import vision_data
+
+    class Dataset:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def cast_column(self, name, feature):
+            return self
+
+        def __getitem__(self, key):
+            if isinstance(key, str):
+                return [row[key] for row in self.rows]
+            return self.rows[key]
+
+    def row(id, question, options, images):
+        return {"id": id, "question": question, "options": repr(options), "answer": "A",
+                "question_type": "multiple-choice", **{f"image_{i}": images.get(i) for i in range(1, 8)}}
+
+    ds = Dataset([
+        row("single", "<image 1> What is this?", ["one", "two"], {1: "first", 2: "explanation-only"}),
+        row("multi", "Compare <image 2> with <image 1>.", ["<image 2>", "neither"], {1: "first", 2: "second"}),
+    ])
+    monkeypatch.setattr(vision_data, "hf_dataset", lambda *args, **kwargs: ds)
+    single, multi = vision_data.load_mmmu({})
+    assert single.image_fn() == ["first"]
+    assert multi.image_fn() == ["first", "second"]
+    content = vision_data.build_messages(multi, multi.image_fn())[1]["content"]
+    assert [part["image"] for part in content if part["type"] == "image"] == ["second", "first", "second"]
+    assert all("<image " not in part["text"] for part in content if part["type"] == "text")
+    assert "Compare " in content[0]["text"] and "A. " in "".join(
+        part["text"] for part in content if part["type"] == "text")
+
+
+def test_mmmu_rejects_missing_referenced_image(monkeypatch):
+    from alm_attn import vision_data
+
+    class Dataset:
+        def cast_column(self, name, feature):
+            return self
+
+        def __getitem__(self, key):
+            columns = {"id": ["missing"], "question": ["<image 2> What?"], "options": ["['a', 'b']"],
+                       "answer": ["A"], "question_type": ["multiple-choice"]}
+            return columns.get(key, [None])
+
+    monkeypatch.setattr(vision_data, "hf_dataset", lambda *args, **kwargs: Dataset())
+    with pytest.raises(ValueError, match="missing image"):
+        vision_data.load_mmmu({})

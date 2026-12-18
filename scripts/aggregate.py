@@ -17,7 +17,7 @@ import warnings
 
 import numpy as np
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from alm_attn.groups import AUDIO_TYPES, TASK_TYPES  # noqa: E402
 from alm_attn.metrics import prefill_mean, response_metrics  # noqa: E402

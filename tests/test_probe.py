@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import torch
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from alm_attn import INSTR, MEDIA, NUM_TYPES, OUT, SYS  # noqa: E402
 from alm_attn.metrics import prefill_mean, response_metrics  # noqa: E402

@@ -2,7 +2,7 @@
 
 AudioMarathon is read from data_root; the other datasets (MMAU, MMAU-Pro, YODAS, AudioCaps, Clotho) are streamed from
 the Hugging Face Hub into bench_root. Which datasets run, and where their results go, is set in configs/default.yaml
-and src/alm_attn/groups.py.
+and alm_attn/groups.py.
 
     python scripts/run_attention.py                                  # settings from configs/default.yaml
     python scripts/run_attention.py --tasks had --n-per-task 2       # quick test
@@ -12,7 +12,7 @@ and src/alm_attn/groups.py.
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from alm_attn.benchmarks import BENCH_TASKS  # noqa: E402
 from alm_attn.data import TASKS as AUDIOMARATHON  # noqa: E402

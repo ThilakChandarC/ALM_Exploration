@@ -35,7 +35,7 @@ import numpy as np  # noqa: E402
 from matplotlib.ticker import MaxNLocator  # noqa: E402
 
 warnings.filterwarnings("ignore", category=RuntimeWarning)  # NaN cells (e.g. token types without tokens)
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from alm_attn import INSTR, MEDIA, MEDIA_SPECIAL, OUT, SYS  # noqa: E402
 from alm_attn.groups import AUDIO_TYPES, TASK_TYPES  # noqa: E402

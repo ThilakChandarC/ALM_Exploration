@@ -7,7 +7,7 @@ import sys
 import numpy as np
 import soundfile as sf
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from alm_attn.data import LETTERS, Sample, TASKS, build_messages  # noqa: E402
 

@@ -53,15 +53,27 @@ def load_mmmu(cfg):
     from datasets import Image
 
     ds = hf_dataset(cfg, "mmmu", split="validation")
-    second_image = ds.cast_column("image_2", Image(decode=False))["image_2"]  # without decoding all images
+    raw = ds
+    for number in range(1, 8):
+        raw = raw.cast_column(f"image_{number}", Image(decode=False))
+    image_columns = [raw[f"image_{number}"] for number in range(1, 8)]
     samples = []
     for i, (qid, q, opts, ans, qtype) in enumerate(
             zip(ds["id"], ds["question"], ds["options"], ds["answer"], ds["question_type"])):
-        if second_image[i] is not None:  # multi-image questions are skipped: one image span per prompt
-            continue
         options = ast.literal_eval(opts) if qtype == "multiple-choice" and opts else []
-        samples.append(Sample("mmmu", qid, ans, {"question": q, "options": options, "kind": "mc" if options else "open"},
-                              image_fn=lambda i=i: [ds[i]["image_1"]]))
+        references = [int(n) for n in re.findall(r"<image (\d+)>", "\n".join([q] + options))]
+        image_numbers = sorted(set(references)) if references else [1]
+        if any(n < 1 or n > len(image_columns) or image_columns[n - 1][i] is None for n in image_numbers):
+            raise ValueError(f"MMMU sample {qid} references a missing image")
+        interleave = len(references) > 1 or any(re.search(r"<image \d+>", option) for option in options)
+
+        def load_images(i=i, image_numbers=image_numbers):
+            row = ds[i]
+            return [row[f"image_{number}"] for number in image_numbers]
+
+        samples.append(Sample("mmmu", qid, ans, {"question": q, "options": options, "kind": "mc" if options else "open",
+                                                 "image_numbers": image_numbers, "interleave_images": interleave},
+                              image_fn=load_images))
     return samples
 
 
@@ -79,8 +91,9 @@ def load_pcabench(cfg):
 
 # --------------------------------------------------------------------------- prompts
 def prompt_mmmu(s):
-    # the image comes before the text, so the "<image 1>" placeholder is removed (as lmms-eval does for Qwen-VL)
-    q = re.sub(r"\s*<image \d+>\s*", " ", s.meta["question"]).strip()
+    q = s.meta["question"]
+    if not s.meta["interleave_images"]:
+        q = re.sub(r"\s*<image \d+>\s*", " ", q).strip()
     if s.meta["options"]:
         return f"{q}\n{options_block(s.meta['options'])}\n\n{MC_SUFFIX}"
     return f"{q}\n\nAnswer the question using a single word or phrase."
@@ -105,8 +118,26 @@ def resize_to_tokens(img, n_tokens, unit=28):
 
 
 def build_messages(sample, images):
-    content = [{"type": "image", "image": im} for im in images]
-    content.append({"type": "text", "text": VISION_TASKS[sample.task].prompt(sample)})
+    text = VISION_TASKS[sample.task].prompt(sample)
+    if sample.task == "mmmu" and sample.meta["interleave_images"]:
+        image_by_number = dict(zip(sample.meta["image_numbers"], images))
+        matches = list(re.finditer(r"<image (\d+)>", text))
+        referenced = {int(match.group(1)) for match in matches}
+        missing = referenced - image_by_number.keys()
+        if missing:
+            raise ValueError(f"MMMU sample {sample.id} references missing images: {sorted(missing)}")
+        content = [{"type": "image", "image": image_by_number[n]} for n in image_by_number if n not in referenced]
+        start = 0
+        for match in matches:
+            if match.start() > start:
+                content.append({"type": "text", "text": text[start:match.start()]})
+            content.append({"type": "image", "image": image_by_number[int(match.group(1))]})
+            start = match.end()
+        if start < len(text):
+            content.append({"type": "text", "text": text[start:]})
+    else:
+        content = [{"type": "image", "image": im} for im in images]
+        content.append({"type": "text", "text": text})
     return [
         {"role": "system", "content": [{"type": "text", "text": QWEN_SYSTEM}]},
         {"role": "user", "content": content},

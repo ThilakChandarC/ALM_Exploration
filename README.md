@@ -49,7 +49,7 @@ python usrhomes/s1521/s1521/src/scripts/plot.py --results usrhomes/s1521/s1521/s
 Each sample is saved as `results/<model>/<task type>/<audio type>/<dataset>/<id>.npz`, with its response, score, token counts and peak GPU memory written to `responses.jsonl` in the same folder. Samples that already exist are skipped, so a run can be resumed.
 
 ## Study layout: task type x audio type
-The goal is to find attention patterns that are shared by the same **task** or by the same **kind of audio**. Every dataset has a place in this table (`src/alm_attn/groups.py`); results are stored, averaged and plotted in that structure.
+The goal is to find attention patterns that are shared by the same **task** or by the same **kind of audio**. Every dataset has a place in this table (`alm_attn/groups.py`); results are stored, averaged and plotted in that structure.
 
 | audio type | transcription | MCQ answering | captioning | classification | open QA | instruction following |
 |---|---|---|---|---|---|---|
@@ -86,10 +86,10 @@ Use `huggingface.co/datasets/Hezep/AudioMarathon`. It has the same audio as the 
 | `vesus` | 185 | every clip present (the official script also drops the "happy" clips of persons 2 and 10; here they are kept) |
 | `desed` | 292 | the 254 official questions + the same question ("What sound event is present...", answer = the event of the folder) for the 38 files of the release that have none; marked `generated_question` |
 
-Prompts and `max_new_tokens` follow the official AudioMarathon Qwen2.5-Omni scripts. Tasks whose files are missing are skipped with a message. Answers are scored with one simple generic parser (`src/alm_attn/scoring.py`: the option letter in the response, or WER for transcription); it is a sanity check and can differ slightly from the official parsers, and the attention results do not depend on it.
+Prompts and `max_new_tokens` follow the official AudioMarathon Qwen2.5-Omni scripts. Tasks whose files are missing are skipped with a message. Answers are scored with one simple generic parser (`alm_attn/scoring.py`: the option letter in the response, or WER for transcription); it is a sanity check and can differ slightly from the official parsers, and the attention results do not depend on it.
 
 ### Other datasets (streamed from the Hugging Face Hub)
-`src/alm_attn/benchmarks.py`. By default **every sample** of each dataset is used (`n_per_benchmark: all`); set a number to use fewer. When a dataset has train / validation / test splits, the **validation** split is used. The samples are streamed and cached in `bench_root` (`data/audio_benchmarks`), so later runs reuse them. The full downloads are large (MMAU-Pro reads up to its whole 47.5 GB zip, Yodas MCQ is roughly 60 GB), so check the free disk space; an interrupted download of one dataset starts that dataset again.
+`alm_attn/benchmarks.py`. By default **every sample** of each dataset is used (`n_per_benchmark: all`); set a number to use fewer. When a dataset has train / validation / test splits, the **validation** split is used. The samples are streamed and cached in `bench_root` (`data/audio_benchmarks`), so later runs reuse them. The full downloads are large (MMAU-Pro reads up to its whole 47.5 GB zip, Yodas MCQ is roughly 60 GB), so check the free disk space; an interrupted download of one dataset starts that dataset again.
 
 | task | source | content | score |
 |---|---|---|---|
@@ -111,23 +111,24 @@ python scripts/run_attention.py --tasks mmau_pro_multi,clotho --n-per-task 5   #
 ```
 Samples are chosen per task with a fixed seed, balanced across answer labels.
 ## Vision comparison (FastV datasets)
-The same probe, metrics and output format are used for image input, so audio and vision can be compared directly in the same model (Qwen2.5-Omni-3B, same 36 decoder layers).
+The same probe, metrics and output format are used for image input, so audio and vision can be compared directly in the same model (Qwen2.5-Omni-3B, same 36 decoder layers). This is a **FastV-style comparison**, not an exact reproduction: FastV's attention experiment used LLaVA-1.5-7B and 1,000 sampled pairs. This configuration instead runs all samples in the evaluation splits below on Qwen, and the main plots use response-length-normalized metrics.
 
 * **Datasets** (FastV Sec. 3.2 sampled N = 1000 pairs from these four), downloaded from the Hugging Face Hub into `data_root`:
 
   | task | dataset (split) | prompt | score |
   |---|---|---|---|
-  | `flickr30k` | `lmms-lab-encoder/flickr30k` (test, first parquet shard ≈ 3.5k images; `flickr30k_shards: all` = 31.8k) | "Provide a one-sentence caption for the provided image." | none (caption + references logged) |
+  | `flickr30k` | `lmms-lab-encoder/flickr30k` (test, all 9 shards, 31,783 images) | "Provide a one-sentence caption for the provided image." | none (caption + references logged) |
   | `aokvqa` | `HuggingFaceM4/A-OKVQA` (validation, 1,145) | question + A–D options + "Answer with the option's letter…" | accuracy |
-  | `mmmu` | `lmms-lab-encoder/MMMU` (validation, 857 single-image questions) | lmms-eval format, `<image 1>` placeholder removed | accuracy (open questions: approximate match) |
+  | `mmmu` | `lmms-lab-encoder/MMMU` (validation, 900 questions, including multi-image questions) | question and options; referenced images are inserted in the prompt | accuracy (open questions: approximate match) |
   | `pcabench` | `PCA-Bench/PCA-Bench-V1` (`test_open`, 317, 3 domains) | official `question_prompt` (asks for reasoning first) | action accuracy (last stated option) |
 * **Image tokens:** every image is resized (aspect ratio kept) to about **576 LLM tokens**, the number LLaVA-1.5 had in FastV (`image_tokens` in `configs/vision.yaml`).
-* **Token types:** `image` / `image_special` (`<|IMAGE|>`, `<|vision_bos|>`/`<|vision_eos|>`) take the places of `audio` / `audio_special`. The position bins run over the image tokens in raster order (top → bottom).
+* **Token types:** `image` / `image_special` (`<|IMAGE|>`, `<|vision_bos|>`/`<|vision_eos|>`) take the places of `audio` / `audio_special`. Position bins span image tokens in prompt order; for multiple images they span all images together.
 * **Memory:** for vision runs the audio encoder is dropped instead of the vision encoder.
+* **Coverage:** the config requests every sample in the listed splits, not training or hidden-answer test splits. PCA-Bench items without a public answer are skipped. A GPU out-of-memory error during generation also skips the affected sample; non-finite attention is excluded from aggregation.
 
 ```bash
 python scripts/run_vision_attention.py --tasks aokvqa --n-per-task 2     # smoke test
-python scripts/run_vision_attention.py --config configs/vision.yaml      # 250 per dataset (= FastV's N = 1000)
+python scripts/run_vision_attention.py --config configs/vision.yaml      # all samples in the listed splits
 python scripts/aggregate.py --results results/qwen25omni3b_vision
 python scripts/plot.py --results results/qwen25omni3b results/qwen25omni3b_vision --out results/comparison
 ```
