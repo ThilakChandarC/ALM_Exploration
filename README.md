@@ -1,4 +1,4 @@
-﻿# Attention analysis of Qwen2.5-Omni-3B on audio datasets (FastV-style), with a vision comparison
+# Attention analysis of Qwen2.5-Omni-3B on audio datasets (FastV-style), with a vision comparison
 
 This project studies how much attention the decoder of an audio language model gives to each **type of input token**, layer by layer and head by head, while it generates an answer. It follows the attention analysis in the FastV paper, applied to audio. The same analysis is also run on FastV's own vision datasets, so the audio results can be compared with the vision findings (see [Vision comparison](#vision-comparison-fastv-datasets)).
 
@@ -41,10 +41,10 @@ huggingface-cli download Hezep/AudioMarathon --repo-type dataset --local-dir dat
 ## Run
 ```bash
 python -m pytest tests                                            # sanity checks (CPU, ~15 s)
-python scripts/run_attention.py --tasks had --n-per-task 2        # smoke test on the GPU
-python scripts/run_attention.py --config configs/default.yaml     # all tasks, every sample of every dataset (resumable); use --n-per-task 20 --n-per-benchmark 20 to subsample
-python scripts/aggregate.py --results results/qwen25omni3b        # metrics per task -> aggregate.npz + summary_layers.csv
-python scripts/plot.py --results results/qwen25omni3b             # figures -> results/qwen25omni3b/figures
+python usrhomes/s1521/s1521/src/scripts/run_attention.py --config usrhomes/s1521/s1521/src/configs/default.yaml --tasks had --n-per-task 2        # smoke test on the GPU
+python usrhomes/s1521/s1521/src/scripts/run_attention.py --config usrhomes/s1521/s1521/src/configs/default.yaml     # all tasks, every sample of every dataset (resumable); use --n-per-task 20 --n-per-benchmark 20 to subsample
+python usrhomes/s1521/s1521/src/scripts/aggregate.py --results usrhomes/s1521/s1521/src/results/qwen25omni3b        # metrics per task -> aggregate.npz + summary_layers.csv
+python usrhomes/s1521/s1521/src/scripts/plot.py --results usrhomes/s1521/s1521/src/results/qwen25omni3b             # figures -> results/qwen25omni3b/figures
 ```
 Each sample is saved as `results/<model>/<task type>/<audio type>/<dataset>/<id>.npz`, with its response, score, token counts and peak GPU memory written to `responses.jsonl` in the same folder. Samples that already exist are skipped, so a run can be resumed.
 

@@ -30,7 +30,7 @@ MEDIA_TOKENS = {"audio": ("<|AUDIO|>", "<|audio_bos|>", "<|audio_eos|>"),
 
 def parse_args(task_names, default_config, extra_args=()):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", default=default_config)
+    ap.add_argument("--config", default="usrhomes/s1521/s1521/src/configs/default.yaml")
     ap.add_argument("--tasks", help="comma separated subset of: " + ",".join(task_names))
     ap.add_argument("--n-per-task", help="number of samples per task, or 'all'")
     ap.add_argument("--data-root", help="AudioMarathon folder")

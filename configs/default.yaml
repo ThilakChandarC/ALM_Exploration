@@ -1,9 +1,9 @@
 model_id: Qwen/Qwen2.5-Omni-3B
 dtype: float16            # RTX 2080 Ti (Turing) has no native bfloat16; use float32 only on larger GPUs
 device: cuda
-data_root: data/AudioMarathon   # local copy of huggingface.co/datasets/Hezep/AudioMarathon
-bench_root: data/audio_benchmarks  # the other datasets are streamed from the Hugging Face Hub and cached here
-out_dir: results/qwen25omni3b   # results go to out_dir/<task type>/<audio type>/<dataset>/ (see src/alm_attn/groups.py)
+data_root: no_backups/s1521/data/AudioMarathon   # local copy of huggingface.co/datasets/Hezep/AudioMarathon
+bench_root: no_backups/s1521/data/audio_benchmarks  # the other datasets are streamed from the Hugging Face Hub and cached here
+out_dir: usrhomes/s1521/s1521/src/results/qwen25omni3b   # results go to out_dir/<task type>/<audio type>/<dataset>/ (see src/alm_attn/groups.py)
 tasks: [
   # speech: transcription | multiple choice | classification | instruction following
   librispeech, yodas_en,
